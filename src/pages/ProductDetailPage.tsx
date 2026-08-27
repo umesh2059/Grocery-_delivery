@@ -1,9 +1,13 @@
 import { useParams, Link } from "react-router-dom";
+import { useState } from "react";
 import { getProductById, getProductsByCategory, type Product } from "../data/products";
+import { useCartStore } from "../stores/cartStore";
 
 export function ProductDetailPage() {
   const { productId } = useParams<{ productId: string }>();
   const product = getProductById(productId || "");
+  const addItem = useCartStore((state) => state.addItem);
+  const [added, setAdded] = useState(false);
 
   if (!product) {
     return (
@@ -25,6 +29,12 @@ export function ProductDetailPage() {
   const relatedProducts = getProductsByCategory(product.category)
     .filter((p) => p.id !== product.id)
     .slice(0, 4);
+
+  const handleAddToCart = () => {
+    addItem(product.id);
+    setAdded(true);
+    setTimeout(() => setAdded(false), 2000);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -88,9 +98,11 @@ export function ProductDetailPage() {
 
             <div className="flex flex-wrap gap-4 mb-8">
               <button
-                className="flex-1 min-w-[200px] py-4 px-6 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2"
+                onClick={handleAddToCart}
+                disabled={added}
+                className="flex-1 min-w-[200px] py-4 px-6 bg-green-600 text-white font-semibold rounded-lg hover:bg-green-700 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2 disabled:bg-green-400 disabled:cursor-not-allowed"
               >
-                Add to Cart
+                {added ? "Added to Cart!" : "Add to Cart"}
               </button>
               <button className="flex-1 min-w-[200px] py-4 px-6 border-2 border-gray-300 text-gray-700 font-semibold rounded-lg hover:border-green-600 hover:text-green-600 transition-colors focus:outline-none focus:ring-2 focus:ring-green-500 focus:ring-offset-2">
                 Add to Favorites
