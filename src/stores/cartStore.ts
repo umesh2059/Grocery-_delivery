@@ -8,8 +8,20 @@ export interface CartItem {
   addedAt: number;
 }
 
+export interface CartValidationIssue {
+  type: "removed" | "price_changed" | "quantity_adjusted" | "out_of_stock";
+  productId: string;
+  productName: string;
+  message: string;
+  previousQuantity?: number;
+  newQuantity?: number;
+  previousPrice?: number;
+  currentPrice?: number;
+}
+
 interface CartState {
   items: CartItem[];
+  validationIssues: CartValidationIssue[];
   addItem: (productId: string) => void;
   removeItem: (productId: string) => void;
   updateQuantity: (productId: string, quantity: number) => void;
@@ -17,12 +29,82 @@ interface CartState {
   getItem: (productId: string) => CartItem | undefined;
   getTotalItems: () => number;
   getSubtotal: (products: Product[]) => number;
+  validateCart: (products: Product[]) => CartValidationIssue[];
+  clearValidationIssues: () => void;
+  hydrate: (products: Product[]) => void;
+}
+
+function validateAndFixCart(items: CartItem[], products: Product[]): { items: CartItem[]; issues: CartValidationIssue[] } {
+  const issues: CartValidationIssue[] = [];
+  const validItems: CartItem[] = [];
+
+  for (const item of items) {
+    const product = products.find((p) => p.id === item.productId);
+    
+    if (!product) {
+      issues.push({
+        type: "removed",
+        productId: item.productId,
+        productName: "Unknown Product",
+        message: "This product is no longer available and has been removed from your cart.",
+      });
+      continue;
+    }
+
+    let newQuantity = item.quantity;
+    let hasQuantityIssue = false;
+
+    if (product.stock === 0) {
+      issues.push({
+        type: "out_of_stock",
+        productId: item.productId,
+        productName: product.name,
+        message: `${product.name} is out of stock and has been removed from your cart.`,
+        previousQuantity: item.quantity,
+        newQuantity: 0,
+      });
+      continue;
+    }
+
+    if (item.quantity > product.stock) {
+      newQuantity = product.stock;
+      hasQuantityIssue = true;
+    }
+
+    if (item.quantity <= 0) {
+      issues.push({
+        type: "quantity_adjusted",
+        productId: item.productId,
+        productName: product.name,
+        message: `${product.name} had an invalid quantity and has been removed from your cart.`,
+        previousQuantity: item.quantity,
+        newQuantity: 0,
+      });
+      continue;
+    }
+
+    if (hasQuantityIssue) {
+      issues.push({
+        type: "quantity_adjusted",
+        productId: item.productId,
+        productName: product.name,
+        message: `Only ${product.stock} of ${product.name} available. Quantity adjusted.`,
+        previousQuantity: item.quantity,
+        newQuantity,
+      });
+    }
+
+    validItems.push({ ...item, quantity: newQuantity });
+  }
+
+  return { items: validItems, issues };
 }
 
 export const useCartStore = create<CartState>()(
   persist(
     (set, get) => ({
       items: [],
+      validationIssues: [],
 
       addItem: (productId: string) =>
         set((state) => {
@@ -54,7 +136,7 @@ export const useCartStore = create<CartState>()(
           };
         }),
 
-      clearCart: () => set({ items: [] }),
+      clearCart: () => set({ items: [], validationIssues: [] }),
 
       getItem: (productId: string) => get().items.find((i) => i.productId === productId),
 
@@ -67,13 +149,39 @@ export const useCartStore = create<CartState>()(
           return sum + (product?.price ?? 0) * item.quantity;
         }, 0);
       },
+
+      validateCart: (products: Product[]) => {
+        const { items, issues } = validateAndFixCart(get().items, products);
+        if (items.length !== get().items.length || issues.length > 0) {
+          set({ items, validationIssues: issues });
+        }
+        return issues;
+      },
+
+      clearValidationIssues: () => set({ validationIssues: [] }),
+
+      hydrate: (products: Product[]) => {
+        const { items, issues } = validateAndFixCart(get().items, products);
+        set({ items, validationIssues: issues });
+      },
     }),
     {
       name: "freshcart-cart",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ items: state.items }),
+      onRehydrateStorage: () => (state) => {
+        if (state) {
+          state.hydrate = (products: Product[]) => {
+            const { items, issues } = validateAndFixCart(state.items, products);
+            state.items = items;
+            state.validationIssues = issues;
+          };
+        }
+      },
     }
   )
 );
 
 export const useCartItemCount = () => useCartStore((state) => state.getTotalItems());
+export const useCartValidationIssues = () => useCartStore((state) => state.validationIssues);
+export const useClearValidationIssues = () => useCartStore((state) => state.clearValidationIssues);

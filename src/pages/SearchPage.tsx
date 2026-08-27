@@ -1,41 +1,126 @@
-import { useState, useEffect } from "react";
-import { Link } from "react-router-dom";
-import { products, searchProducts, getProductsByCategory, categories } from "../data/products";
+import { useState, useEffect, useRef, useCallback } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { products, categories, type Product } from "../data/products";
+import { createSearchController, type SearchController } from "../api/mockApi";
+
+function SearchDebugPanel({ 
+  controller, 
+  lastRequestId, 
+  isLoading 
+}: { 
+  controller: SearchController; 
+  lastRequestId: number; 
+  isLoading: boolean; 
+}) {
+  const [showDebug, setShowDebug] = useState(false);
+  
+  return (
+    <div className="mb-6">
+      <button
+        onClick={() => setShowDebug(!showDebug)}
+        className="text-sm text-gray-500 hover:text-gray-700 flex items-center gap-1"
+      >
+        <svg className={`w-4 h-4 transition-transform ${showDebug ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+        </svg>
+        Stale Response Debug Panel
+      </button>
+      
+      {showDebug && (
+        <div className="mt-3 p-4 bg-gray-900 rounded-lg text-green-400 font-mono text-sm space-y-2 border border-gray-700">
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">Current Request ID:</span>
+            <span className="font-bold">{controller.getCurrentRequestId()}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">Last Completed Request ID:</span>
+            <span className="font-bold">{lastRequestId || "—"}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="text-gray-500">Status:</span>
+            <span className={isLoading ? "text-yellow-400" : "text-green-400"}>
+              {isLoading ? "SEARCHING (variable latency 200-1200ms)" : "IDLE"}
+            </span>
+          </div>
+          <div className="pt-2 border-t border-gray-700 text-gray-500 text-xs">
+            <p>Type quickly in search to trigger stale responses.</p>
+            <p>Older requests are cancelled; only latest response updates UI.</p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export function SearchPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
   const [query, setQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("");
-  const [results, setResults] = useState<typeof products>(products);
+  const [results, setResults] = useState<Product[]>(products);
   const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [lastRequestId, setLastRequestId] = useState(0);
 
-  useEffect(() => {
-    const params = new URLSearchParams(window.location.search);
-    const cat = params.get("category");
-    const q = params.get("q");
+  const controllerRef = useRef<SearchController>(createSearchController());
 
-    if (cat) setSelectedCategory(cat);
-    if (q) setQuery(q);
+  const performSearch = useCallback(async (searchQuery: string, category: string) => {
+    const controller = controllerRef.current;
+    setIsLoading(true);
+    setError(null);
+
+    try {
+      const response = await controller.search({
+        query: searchQuery || undefined,
+        category: category || undefined,
+      });
+      
+      setResults(response.products);
+      setLastRequestId(response.requestId);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        return;
+      }
+      setError("Search failed. Please try again.");
+      console.error("Search error:", err);
+    } finally {
+      setIsLoading(false);
+    }
   }, []);
 
   useEffect(() => {
-    setIsLoading(true);
-    const timer = setTimeout(() => {
-      let filtered = products;
+    const cat = searchParams.get("category");
+    const q = searchParams.get("q");
+    
+    if (cat) setSelectedCategory(cat);
+    if (q) setQuery(q);
+  }, [searchParams]);
 
-      if (selectedCategory && selectedCategory !== "All") {
-        filtered = getProductsByCategory(selectedCategory);
-      }
+  useEffect(() => {
+    const newParams = new URLSearchParams();
+    if (selectedCategory) newParams.set("category", selectedCategory);
+    if (query) newParams.set("q", query);
+    setSearchParams(newParams, { replace: true });
+  }, [selectedCategory, query, setSearchParams]);
 
-      if (query) {
-        filtered = searchProducts(query);
-      }
-
-      setResults(filtered);
-      setIsLoading(false);
+  useEffect(() => {
+    const debounceTimer = setTimeout(() => {
+      performSearch(query, selectedCategory);
     }, 300);
 
-    return () => clearTimeout(timer);
-  }, [query, selectedCategory]);
+    return () => clearTimeout(debounceTimer);
+  }, [query, selectedCategory, performSearch]);
+
+  const handleCategoryChange = (category: string) => {
+    setSelectedCategory(category === "All" ? "" : category);
+  };
+
+  const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setQuery(e.target.value);
+  };
+
+  const handleRetry = () => {
+    performSearch(query, selectedCategory);
+  };
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -60,7 +145,7 @@ export function SearchPage() {
                 {categories.map((cat) => (
                   <li key={cat}>
                     <button
-                      onClick={() => setSelectedCategory(cat === "All" ? "" : cat)}
+                      onClick={() => handleCategoryChange(cat)}
                       className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
                         selectedCategory === cat || (selectedCategory === "" && cat === "All")
                           ? "bg-green-100 text-green-700 font-medium"
@@ -76,16 +161,43 @@ export function SearchPage() {
           </aside>
 
           <div className="flex-1">
-            <div className="mb-8">
+            <div className="mb-8 relative">
               <input
                 type="search"
                 value={query}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={handleQueryChange}
                 placeholder="Search products..."
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent"
+                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent pr-12"
                 autoFocus
               />
+              {isLoading && (
+                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-green-600">
+                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                  </svg>
+                  <span className="text-sm font-medium">Searching...</span>
+                </div>
+              )}
             </div>
+
+            {error && (
+              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
+                <p className="text-red-700">{error}</p>
+                <button
+                  onClick={handleRetry}
+                  className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
+                >
+                  Retry
+                </button>
+              </div>
+            )}
+
+            <SearchDebugPanel 
+              controller={controllerRef.current} 
+              lastRequestId={lastRequestId}
+              isLoading={isLoading}
+            />
 
             {isLoading ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
@@ -127,7 +239,7 @@ export function SearchPage() {
   );
 }
 
-function ProductCard({ product }: { product: typeof products[0] }) {
+function ProductCard({ product }: { product: Product }) {
   const discount = product.originalPrice
     ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
     : 0;
