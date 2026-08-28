@@ -3,17 +3,27 @@ import { Link, useSearchParams } from "react-router-dom";
 import { products, categories, type Product } from "../data/products";
 import { createSearchController, type SearchController } from "../api/mockApi";
 
-function SearchDebugPanel({ 
-  controller, 
-  lastRequestId, 
-  isLoading 
-}: { 
-  controller: SearchController; 
-  lastRequestId: number; 
-  isLoading: boolean; 
+interface RequestLog {
+  id: number;
+  query: string;
+  status: 'pending' | 'completed' | 'aborted';
+  startTime: number;
+  endTime?: number;
+  latency?: number;
+  resultCount?: number;
+}
+
+function SearchDebugPanel({
+  requestLogs
+}: {
+  requestLogs: RequestLog[];
 }) {
   const [showDebug, setShowDebug] = useState(false);
-  
+
+  const completedCount = requestLogs.filter(r => r.status === 'completed').length;
+  const abortedCount = requestLogs.filter(r => r.status === 'aborted').length;
+  const pendingCount = requestLogs.filter(r => r.status === 'pending').length;
+
   return (
     <div className="mb-6">
       <button
@@ -23,29 +33,104 @@ function SearchDebugPanel({
         <svg className={`w-4 h-4 transition-transform ${showDebug ? "rotate-180" : ""}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
         </svg>
-        Stale Response Debug Panel
+        Search Request Debug Panel
+        {requestLogs.length > 0 && (
+          <span className="ml-1 text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">
+            {requestLogs.length} requests
+          </span>
+        )}
       </button>
-      
+
       {showDebug && (
-        <div className="mt-3 p-4 bg-gray-900 rounded-lg text-green-400 font-mono text-sm space-y-2 border border-gray-700">
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500">Current Request ID:</span>
-            <span className="font-bold">{controller.getCurrentRequestId()}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500">Last Completed Request ID:</span>
-            <span className="font-bold">{lastRequestId || "—"}</span>
-          </div>
-          <div className="flex items-center gap-2">
-            <span className="text-gray-500">Status:</span>
-            <span className={isLoading ? "text-yellow-400" : "text-green-400"}>
-              {isLoading ? "SEARCHING (variable latency 200-1200ms)" : "IDLE"}
-            </span>
-          </div>
-          <div className="pt-2 border-t border-gray-700 text-gray-500 text-xs">
-            <p>Type quickly in search to trigger stale responses.</p>
-            <p>Older requests are cancelled; only latest response updates UI.</p>
-          </div>
+        <div className="mt-3 bg-gray-900 rounded-lg border border-gray-700 overflow-hidden">
+          {requestLogs.length === 0 ? (
+            <div className="p-6 text-center text-gray-500 text-sm">
+              <p>No search requests yet.</p>
+              <p className="mt-1 text-xs">Type in the search box to see request logs.</p>
+            </div>
+          ) : (
+            <>
+              <div className="p-3 border-b border-gray-700 bg-gray-800">
+                <div className="flex items-center gap-4 text-xs font-mono">
+                  <div className="flex items-center gap-1">
+                    <span className="text-green-400">✅</span>
+                    <span className="text-gray-400">Completed:</span>
+                    <span className="text-green-400 font-bold">{completedCount}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-red-400">❌</span>
+                    <span className="text-gray-400">Aborted:</span>
+                    <span className="text-red-400 font-bold">{abortedCount}</span>
+                  </div>
+                  <div className="flex items-center gap-1">
+                    <span className="text-yellow-400">⏳</span>
+                    <span className="text-gray-400">Pending:</span>
+                    <span className="text-yellow-400 font-bold">{pendingCount}</span>
+                  </div>
+                </div>
+              </div>
+
+              <div className="max-h-96 overflow-y-auto">
+                <table className="w-full text-xs font-mono">
+                  <thead className="bg-gray-800 sticky top-0">
+                    <tr className="text-left text-gray-400">
+                      <th className="px-3 py-2 w-16">ID</th>
+                      <th className="px-3 py-2">Query</th>
+                      <th className="px-3 py-2 w-24">Status</th>
+                      <th className="px-3 py-2 w-20">Latency</th>
+                      <th className="px-3 py-2 w-20">Results</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {requestLogs.slice().reverse().map((log) => (
+                      <tr
+                        key={log.id}
+                        className="border-t border-gray-800 hover:bg-gray-800/50 transition-colors"
+                      >
+                        <td className="px-3 py-2">
+                          <span className={`font-bold ${
+                            log.status === 'completed' ? 'text-green-400' :
+                            log.status === 'aborted' ? 'text-red-400' :
+                            'text-yellow-400'
+                          }`}>
+                            #{log.id}
+                          </span>
+                        </td>
+                        <td className="px-3 py-2 text-gray-300 truncate max-w-xs">
+                          {log.query || <span className="text-gray-500 italic">empty</span>}
+                        </td>
+                        <td className="px-3 py-2">
+                          {log.status === 'completed' && (
+                            <span className="text-green-400">✅ Done</span>
+                          )}
+                          {log.status === 'aborted' && (
+                            <span className="text-red-400">❌ Aborted</span>
+                          )}
+                          {log.status === 'pending' && (
+                            <span className="text-yellow-400 animate-pulse">⏳ Running</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 text-gray-400">
+                          {log.latency ? `${log.latency}ms` : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-gray-400">
+                          {log.resultCount !== undefined ? (
+                            <span className="text-cyan-400">{log.resultCount}</span>
+                          ) : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="p-3 border-t border-gray-700 bg-gray-800 text-gray-500 text-xs space-y-1">
+                <p><strong className="text-gray-400">💡 How to test:</strong></p>
+                <p>Type quickly: "m" → "i" → "l" → "k" (fast typing)</p>
+                <p>Watch above: older requests get ❌ Aborted, only latest ✅ Done updates UI</p>
+              </div>
+            </>
+          )}
         </div>
       )}
     </div>
@@ -59,8 +144,8 @@ export function SearchPage() {
   const [results, setResults] = useState<Product[]>(products);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [lastRequestId, setLastRequestId] = useState(0);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [requestLogs, setRequestLogs] = useState<RequestLog[]>([]);
 
   const controllerRef = useRef<SearchController>(createSearchController());
 
@@ -69,16 +154,43 @@ export function SearchPage() {
     setIsLoading(true);
     setError(null);
 
+    const requestId = controller.getCurrentRequestId() + 1;
+    const startTime = Date.now();
+    const queryDisplay = searchQuery || category || 'All products';
+
+    // Add pending request to logs
+    setRequestLogs(prev => [...prev, {
+      id: requestId,
+      query: queryDisplay,
+      status: 'pending',
+      startTime
+    }]);
+
     try {
       const response = await controller.search({
         query: searchQuery || undefined,
         category: category || undefined,
       });
 
+      const endTime = Date.now();
+      const latency = endTime - startTime;
+
+      // Mark request as completed
+      setRequestLogs(prev => prev.map(log =>
+        log.id === response.requestId
+          ? { ...log, status: 'completed', endTime, latency, resultCount: response.products.length }
+          : log
+      ));
+
       setResults(response.products);
-      setLastRequestId(response.requestId);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
+        // Mark request as aborted
+        setRequestLogs(prev => prev.map(log =>
+          log.id === requestId && log.status === 'pending'
+            ? { ...log, status: 'aborted', endTime: Date.now() }
+            : log
+        ));
         return;
       }
       setError("Search failed. Please try again.");
@@ -119,6 +231,7 @@ export function SearchPage() {
       return;
     }
 
+    // Debounce search when there is a query or category filter
     const debounceTimer = setTimeout(() => {
       performSearch(query, selectedCategory);
     }, 300);
@@ -209,11 +322,7 @@ export function SearchPage() {
               </div>
             )}
 
-            <SearchDebugPanel 
-              controller={controllerRef.current} 
-              lastRequestId={lastRequestId}
-              isLoading={isLoading}
-            />
+            <SearchDebugPanel requestLogs={requestLogs} />
 
             {isLoading ? (
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">

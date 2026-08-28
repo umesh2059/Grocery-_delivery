@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route } from "react-router-dom";
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { HomePage } from "./pages/HomePage";
 import { ProductDetailPage } from "./pages/ProductDetailPage";
 import { CartPage } from "./pages/CartPage";
@@ -12,11 +12,31 @@ import "./App.css";
 
 function App() {
   const hydrate = useCartStore((state) => state.hydrate);
+  const [isHydrated, setIsHydrated] = useState(false);
 
   // Hydrate cart on app mount to validate persisted items
   useEffect(() => {
+    console.log('🚀 APP: Starting cart hydration...');
     hydrate(products);
+    setIsHydrated(true);
+    console.log('✅ APP: Cart hydration complete');
   }, [hydrate]);
+
+  // Don't render routes until cart is validated
+  if (!isHydrated) {
+    return (
+      <div style={{
+        display: 'flex',
+        justifyContent: 'center',
+        alignItems: 'center',
+        height: '100vh',
+        fontSize: '18px',
+        color: '#666'
+      }}>
+        Loading...
+      </div>
+    );
+  }
 
   return (
     <BrowserRouter>

@@ -17,20 +17,21 @@ function generateRequestId(): number {
   return ++requestCounter;
 }
 
-function randomLatency(min = 200, max = 1200): number {
+function randomLatency(min = 2000, max = 5000): number {
+// function randomLatency(min = 200, max = 1200): number {
   return Math.floor(Math.random() * (max - min + 1)) + min;
 }
 
 export async function searchProductsApi(
   params: SearchParams,
-  options?: { signal?: AbortSignal }
+  options?: { signal?: AbortSignal; requestId?: number }
 ): Promise<SearchResponse> {
-  const requestId = generateRequestId();
+  const requestId = options?.requestId ?? generateRequestId();
   const latency = randomLatency();
-  
+
   await new Promise<void>((resolve, reject) => {
     const timeout = setTimeout(resolve, latency);
-    
+
     if (options?.signal) {
       options.signal.addEventListener("abort", () => {
         clearTimeout(timeout);
@@ -40,7 +41,7 @@ export async function searchProductsApi(
   });
 
   let results: Product[];
-  
+
   if (params.category && params.category !== "All") {
     results = getProductsByCategory(params.category);
   } else if (params.query) {
@@ -65,34 +66,41 @@ export function createSearchController() {
       if (abortController) {
         abortController.abort();
       }
-      
+
       abortController = new AbortController();
-      const requestId = generateRequestId();
-      currentRequestId = requestId;
+      currentRequestId = generateRequestId();
+      console.log('🔍 Starting search with requestId:', currentRequestId);
 
       try {
-        const response = await searchProductsApi(params, { signal: abortController.signal });
-        
+        const response = await searchProductsApi(params, {
+          signal: abortController.signal,
+          requestId: currentRequestId  // Pass the same ID to the API
+        });
+        console.log('📦 Response received with requestId:', response.requestId, 'Expected:', currentRequestId);
+
         if (response.requestId !== currentRequestId) {
+          console.log('❌ REJECTED: Stale response detected');
           throw new DOMException("Stale response discarded", "AbortError");
         }
-        
+
+        console.log('✅ ACCEPTED: Response matches current request');
         return response;
       } catch (error) {
         if (error instanceof DOMException && error.name === "AbortError") {
+          console.log('⚠️ Request aborted:', error.message);
           throw error;
         }
         throw error;
       }
     },
-    
+
     cancel: () => {
       if (abortController) {
         abortController.abort();
         abortController = null;
       }
     },
-    
+
     getCurrentRequestId: () => currentRequestId,
   };
 }

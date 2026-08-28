@@ -35,12 +35,14 @@ interface CartState {
 }
 
 function validateAndFixCart(items: CartItem[], products: Product[]): { items: CartItem[]; issues: CartValidationIssue[] } {
+  console.log('🔍 VALIDATE: Starting validation with items:', items);
   const issues: CartValidationIssue[] = [];
   const validItems: CartItem[] = [];
 
   for (const item of items) {
     const product = products.find((p) => p.id === item.productId);
-    
+    console.log(`  Checking item ${item.productId} (qty: ${item.quantity}), found product:`, product ? `${product.name} (stock: ${product.stock})` : 'NOT FOUND');
+
     if (!product) {
       issues.push({
         type: "removed",
@@ -48,6 +50,7 @@ function validateAndFixCart(items: CartItem[], products: Product[]): { items: Ca
         productName: "Unknown Product",
         message: "This product is no longer available and has been removed from your cart.",
       });
+      console.log(`    ❌ Product not found - REMOVING from cart`);
       continue;
     }
 
@@ -63,12 +66,14 @@ function validateAndFixCart(items: CartItem[], products: Product[]): { items: Ca
         previousQuantity: item.quantity,
         newQuantity: 0,
       });
+      console.log(`    ❌ Product out of stock (stock: ${product.stock}) - REMOVING from cart`);
       continue;
     }
 
     if (item.quantity > product.stock) {
       newQuantity = product.stock;
       hasQuantityIssue = true;
+      console.log(`    ⚠️ Quantity ${item.quantity} > stock ${product.stock} - ADJUSTING to ${newQuantity}`);
     }
 
     if (item.quantity <= 0) {
@@ -80,6 +85,7 @@ function validateAndFixCart(items: CartItem[], products: Product[]): { items: Ca
         previousQuantity: item.quantity,
         newQuantity: 0,
       });
+      console.log(`    ❌ Invalid quantity (${item.quantity}) - REMOVING from cart`);
       continue;
     }
 
@@ -94,9 +100,11 @@ function validateAndFixCart(items: CartItem[], products: Product[]): { items: Ca
       });
     }
 
+    console.log(`    ✅ Keeping item with quantity: ${newQuantity}`);
     validItems.push({ ...item, quantity: newQuantity });
   }
 
+  console.log('📊 VALIDATE: Final result - validItems:', validItems, 'issues:', issues);
   return { items: validItems, issues };
 }
 
@@ -161,8 +169,12 @@ export const useCartStore = create<CartState>()(
       clearValidationIssues: () => set({ validationIssues: [] }),
 
       hydrate: (products: Product[]) => {
+        console.log('🔄 HYDRATE: Before validation, cart items:', get().items);
         const { items, issues } = validateAndFixCart(get().items, products);
+        console.log('✅ HYDRATE: After validation, fixed items:', items);
+        console.log('⚠️ HYDRATE: Validation issues:', issues);
         set({ items, validationIssues: issues });
+        console.log('💾 HYDRATE: Store updated. New cart state:', get().items);
       },
     }),
     {

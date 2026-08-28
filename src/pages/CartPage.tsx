@@ -9,7 +9,8 @@ export function CartPage() {
     const product = products.find((p) => p.id === item.productId);
     return { item, product };
   }).filter((cp): cp is { item: typeof items[0]; product: Product } => cp.product !== undefined);
-
+  console.log(cartItems);
+  
   const subtotal = getSubtotal(products);
   const tax = subtotal * 0.08;
   const delivery = subtotal > 35 ? 0 : 5.99;
