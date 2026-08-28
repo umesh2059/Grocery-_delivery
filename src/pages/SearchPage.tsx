@@ -60,6 +60,7 @@ export function SearchPage() {
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastRequestId, setLastRequestId] = useState(0);
+  const [isInitialized, setIsInitialized] = useState(false);
 
   const controllerRef = useRef<SearchController>(createSearchController());
 
@@ -73,7 +74,7 @@ export function SearchPage() {
         query: searchQuery || undefined,
         category: category || undefined,
       });
-      
+
       setResults(response.products);
       setLastRequestId(response.requestId);
     } catch (err) {
@@ -87,28 +88,43 @@ export function SearchPage() {
     }
   }, []);
 
+  // Initialize from URL params on mount
   useEffect(() => {
     const cat = searchParams.get("category");
     const q = searchParams.get("q");
-    
+
     if (cat) setSelectedCategory(cat);
     if (q) setQuery(q);
+    setIsInitialized(true);
   }, [searchParams]);
 
+  // Sync state to URL params
   useEffect(() => {
+    if (!isInitialized) return;
+
     const newParams = new URLSearchParams();
     if (selectedCategory) newParams.set("category", selectedCategory);
     if (query) newParams.set("q", query);
     setSearchParams(newParams, { replace: true });
-  }, [selectedCategory, query, setSearchParams]);
+  }, [selectedCategory, query, setSearchParams, isInitialized]);
 
+  // Perform search when query or category changes
   useEffect(() => {
+    if (!isInitialized) return;
+
+    // If no query or category, show all products immediately without API call
+    if (!query && !selectedCategory) {
+      setResults(products);
+      setIsLoading(false);
+      return;
+    }
+
     const debounceTimer = setTimeout(() => {
       performSearch(query, selectedCategory);
     }, 300);
 
     return () => clearTimeout(debounceTimer);
-  }, [query, selectedCategory, performSearch]);
+  }, [query, selectedCategory, performSearch, isInitialized]);
 
   const handleCategoryChange = (category: string) => {
     setSelectedCategory(category === "All" ? "" : category);
