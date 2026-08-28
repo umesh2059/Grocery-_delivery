@@ -1,7 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { products, categories, type Product } from "../data/products";
+import { products, type Product } from "../data/products";
 import { createSearchController, type SearchController } from "../api/mockApi";
+import { useCartStore } from "../stores/cartStore";
 
 interface RequestLog {
   id: number;
@@ -146,6 +147,7 @@ export function SearchPage() {
   const [error, setError] = useState<string | null>(null);
   const [isInitialized, setIsInitialized] = useState(false);
   const [requestLogs, setRequestLogs] = useState<RequestLog[]>([]);
+  const [showFilters, setShowFilters] = useState(false);
 
   const controllerRef = useRef<SearchController>(createSearchController());
 
@@ -158,7 +160,6 @@ export function SearchPage() {
     const startTime = Date.now();
     const queryDisplay = searchQuery || category || 'All products';
 
-    // Add pending request to logs
     setRequestLogs(prev => [...prev, {
       id: requestId,
       query: queryDisplay,
@@ -175,7 +176,6 @@ export function SearchPage() {
       const endTime = Date.now();
       const latency = endTime - startTime;
 
-      // Mark request as completed
       setRequestLogs(prev => prev.map(log =>
         log.id === response.requestId
           ? { ...log, status: 'completed', endTime, latency, resultCount: response.products.length }
@@ -185,7 +185,6 @@ export function SearchPage() {
       setResults(response.products);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") {
-        // Mark request as aborted
         setRequestLogs(prev => prev.map(log =>
           log.id === requestId && log.status === 'pending'
             ? { ...log, status: 'aborted', endTime: Date.now() }
@@ -200,7 +199,6 @@ export function SearchPage() {
     }
   }, []);
 
-  // Initialize from URL params on mount
   useEffect(() => {
     const cat = searchParams.get("category");
     const q = searchParams.get("q");
@@ -210,7 +208,6 @@ export function SearchPage() {
     setIsInitialized(true);
   }, [searchParams]);
 
-  // Sync state to URL params
   useEffect(() => {
     if (!isInitialized) return;
 
@@ -220,18 +217,15 @@ export function SearchPage() {
     setSearchParams(newParams, { replace: true });
   }, [selectedCategory, query, setSearchParams, isInitialized]);
 
-  // Perform search when query or category changes
   useEffect(() => {
     if (!isInitialized) return;
 
-    // If no query or category, show all products immediately without API call
     if (!query && !selectedCategory) {
       setResults(products);
       setIsLoading(false);
       return;
     }
 
-    // Debounce search when there is a query or category filter
     const debounceTimer = setTimeout(() => {
       performSearch(query, selectedCategory);
     }, 300);
@@ -239,179 +233,177 @@ export function SearchPage() {
     return () => clearTimeout(debounceTimer);
   }, [query, selectedCategory, performSearch, isInitialized]);
 
-  const handleCategoryChange = (category: string) => {
-    setSelectedCategory(category === "All" ? "" : category);
-  };
-
-  const handleQueryChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setQuery(e.target.value);
-  };
-
-  const handleRetry = () => {
-    performSearch(query, selectedCategory);
+  const handleClearSearch = () => {
+    setQuery("");
   };
 
   return (
-    <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm sticky top-0 z-50">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Link to="/homepage" className="text-2xl font-bold text-green-600">FreshCart</Link>
-            <div className="flex items-center gap-4">
-              <Link to="/cart" className="text-gray-600 hover:text-green-600">Cart</Link>
-              <Link to="/login" className="text-gray-600 hover:text-green-600">Login</Link>
-            </div>
+    <div className="min-h-screen bg-gray-50 pb-20">
+      {/* Header with Search */}
+      <header className="bg-white border-b border-gray-100 px-4 py-4 sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto flex items-center gap-3">
+          <div className="flex-1 flex items-center gap-3 bg-gray-100 rounded-xl px-4 py-3">
+            <span className="text-gray-500">🔍</span>
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Egg"
+              className="flex-1 bg-transparent border-none outline-none text-gray-900 placeholder-gray-500"
+              autoFocus
+            />
+            {query && (
+              <button
+                onClick={handleClearSearch}
+                className="w-6 h-6 bg-gray-300 rounded-full flex items-center justify-center text-white text-sm"
+              >
+                ×
+              </button>
+            )}
           </div>
+          <button
+            onClick={() => setShowFilters(!showFilters)}
+            className="w-12 h-12 flex items-center justify-center"
+          >
+            <svg className="w-6 h-6 text-gray-700" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+          </button>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
-        <div className="flex flex-col lg:flex-row gap-8">
-          <aside className="lg:w-64 flex-shrink-0">
-            <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6 sticky top-24">
-              <h3 className="font-semibold text-gray-900 mb-4">Categories</h3>
-              <ul className="space-y-2">
-                {categories.map((cat) => (
-                  <li key={cat}>
-                    <button
-                      onClick={() => handleCategoryChange(cat)}
-                      className={`w-full text-left px-3 py-2 rounded-lg transition-colors ${
-                        selectedCategory === cat || (selectedCategory === "" && cat === "All")
-                          ? "bg-green-100 text-green-700 font-medium"
-                          : "text-gray-600 hover:bg-gray-100"
-                      }`}
-                    >
-                      {cat}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </aside>
-
-          <div className="flex-1">
-            <div className="mb-8 relative">
-              <input
-                type="search"
-                value={query}
-                onChange={handleQueryChange}
-                placeholder="Search products..."
-                className="w-full px-4 py-3 bg-white border border-gray-200 rounded-xl text-lg focus:outline-none focus:ring-2 focus:ring-green-500 focus:border-transparent pr-12"
-                autoFocus
-              />
-              {isLoading && (
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 flex items-center gap-2 text-green-600">
-                  <svg className="animate-spin h-5 w-5" viewBox="0 0 24 24">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" fill="none" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                  </svg>
-                  <span className="text-sm font-medium">Searching...</span>
-                </div>
-              )}
-            </div>
-
-            {error && (
-              <div className="mb-6 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
-                <p className="text-red-700">{error}</p>
-                <button
-                  onClick={handleRetry}
-                  className="px-4 py-2 bg-red-600 text-white text-sm font-medium rounded-lg hover:bg-red-700 transition-colors"
-                >
-                  Retry
-                </button>
-              </div>
-            )}
-
-            <SearchDebugPanel requestLogs={requestLogs} />
-
-            {isLoading ? (
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                {[...Array(8)].map((_, i) => (
-                  <div key={i} className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden animate-pulse">
-                    <div className="aspect-square bg-gray-200" />
-                    <div className="p-4 space-y-3">
-                      <div className="h-4 bg-gray-200 rounded w-3/4" />
-                      <div className="h-4 bg-gray-200 rounded w-1/2" />
-                      <div className="h-5 bg-gray-200 rounded w-1/4" />
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : results.length === 0 ? (
-              <div className="text-center py-16">
-                <svg className="mx-auto h-16 w-16 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                <h3 className="mt-4 text-lg font-medium text-gray-900">No products found</h3>
-                <p className="mt-2 text-gray-500">Try adjusting your search or filters.</p>
-              </div>
-            ) : (
-              <>
-                <p className="text-gray-500 mb-6">
-                  Showing {results.length} product{results.length !== 1 ? "s" : ""}
-                </p>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-6">
-                  {results.map((product) => (
-                    <ProductCard key={product.id} product={product} />
-                  ))}
-                </div>
-              </>
-            )}
+      <main className="max-w-5xl mx-auto px-4 py-6">
+        {error && (
+          <div className="mb-4 p-4 bg-red-50 border border-red-200 rounded-xl flex items-center justify-between">
+            <p className="text-red-700 text-sm">{error}</p>
+            <button
+              onClick={() => performSearch(query, selectedCategory)}
+              className="px-3 py-1 bg-red-600 text-white text-sm font-medium rounded-lg"
+            >
+              Retry
+            </button>
           </div>
-        </div>
+        )}
+
+        <SearchDebugPanel requestLogs={requestLogs} />
+
+        {isLoading ? (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {[...Array(6)].map((_, i) => (
+              <div key={i} className="bg-white rounded-2xl border border-gray-200 overflow-hidden animate-pulse">
+                <div className="aspect-square bg-gray-200" />
+                <div className="p-3 space-y-2">
+                  <div className="h-4 bg-gray-200 rounded w-3/4" />
+                  <div className="h-3 bg-gray-200 rounded w-1/2" />
+                  <div className="h-5 bg-gray-200 rounded w-1/4" />
+                </div>
+              </div>
+            ))}
+          </div>
+        ) : results.length === 0 ? (
+          <div className="text-center py-16">
+            <svg className="mx-auto h-16 w-16 text-gray-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9.172 16.172a4 4 0 015.656 0M9 10h.01M15 10h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <h3 className="mt-4 text-lg font-medium text-gray-900">No products found</h3>
+            <p className="mt-2 text-gray-500 text-sm">Try adjusting your search</p>
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
+            {results.map((product) => (
+              <ProductCard key={product.id} product={product} />
+            ))}
+          </div>
+        )}
       </main>
+
+      {/* Bottom Navigation */}
+      <BottomNav />
     </div>
   );
 }
 
 function ProductCard({ product }: { product: Product }) {
-  const discount = product.originalPrice
-    ? Math.round(((product.originalPrice - product.price) / product.originalPrice) * 100)
-    : 0;
+  const addItem = useCartStore((state) => state.addItem);
+  const [showAdded, setShowAdded] = useState(false);
+
+  const handleAddToCart = (e: React.MouseEvent) => {
+    e.preventDefault();
+    addItem(product.id);
+    setShowAdded(true);
+    setTimeout(() => setShowAdded(false), 1000);
+  };
 
   return (
     <Link
       to={`/product/${product.id}`}
-      className="group bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden hover:shadow-md transition-shadow"
+      className="bg-white rounded-2xl border border-gray-200 overflow-hidden hover:shadow-md transition-shadow"
     >
-      <div className="relative aspect-square bg-gray-50 overflow-hidden">
+      <div className="aspect-square bg-gray-50 p-4 flex items-center justify-center">
         <img
           src={product.image}
           alt={product.name}
-          className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-          loading="lazy"
+          className="w-full h-full object-contain"
         />
-        {(discount > 0 || product.isNew) && (
-          <div className="absolute top-2 left-2 flex flex-col gap-1">
-            {discount > 0 && (
-              <span className="bg-red-500 text-white text-xs font-semibold px-2 py-1 rounded">
-                -{discount}%
-              </span>
-            )}
-            {product.isNew && (
-              <span className="bg-green-500 text-white text-xs font-semibold px-2 py-1 rounded">
-                New
-              </span>
-            )}
-          </div>
-        )}
       </div>
-      <div className="p-4">
-        <p className="text-xs text-gray-500 uppercase tracking-wide mb-1">{product.category}</p>
-        <h3 className="font-semibold text-gray-900 mb-2 group-hover:text-green-600 transition-colors line-clamp-1">
+      <div className="p-3">
+        <h4 className="font-semibold text-gray-900 text-sm mb-1 line-clamp-2 min-h-[40px]">
           {product.name}
-        </h3>
-        <div className="flex items-center gap-2">
+        </h4>
+        <p className="text-xs text-gray-500 mb-2">{product.description.split(',')[0]}</p>
+        <div className="flex items-center justify-between">
           <span className="text-lg font-bold text-gray-900">${product.price.toFixed(2)}</span>
-          {product.originalPrice && (
-            <span className="text-sm text-gray-400 line-through">${product.originalPrice.toFixed(2)}</span>
-          )}
-        </div>
-        <div className="flex items-center gap-2 mt-2">
-          <span className="text-yellow-500 text-sm">★ {product.rating}</span>
-          <span className="text-gray-400 text-sm">({product.reviewCount})</span>
+          <button
+            onClick={handleAddToCart}
+            className="w-10 h-10 bg-green-600 text-white rounded-xl flex items-center justify-center hover:bg-green-700 transition-colors"
+          >
+            {showAdded ? '✓' : '+'}
+          </button>
         </div>
       </div>
     </Link>
+  );
+}
+
+function BottomNav() {
+  return (
+    <nav className="fixed bottom-0 left-0 right-0 bg-white border-t border-gray-200 px-6 py-3 z-50 md:bottom-6 md:left-1/2 md:right-auto md:-translate-x-1/2 md:max-w-md md:w-full md:rounded-2xl md:shadow-xl md:border md:border-gray-100">
+      <div className="flex items-center justify-between w-full max-w-md mx-auto">
+        <Link to="/homepage" className="flex flex-col items-center gap-1 text-gray-500">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+          </svg>
+          <span className="text-xs font-medium">Shop</span>
+        </Link>
+
+        <Link to="/search" className="flex flex-col items-center gap-1 text-green-600">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+          </svg>
+          <span className="text-xs font-medium">Explore</span>
+        </Link>
+
+        <Link to="/cart" className="flex flex-col items-center gap-1 text-gray-500">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z" />
+          </svg>
+          <span className="text-xs font-medium">Cart</span>
+        </Link>
+
+        <Link to="/favorites" className="flex flex-col items-center gap-1 text-gray-500">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z" />
+          </svg>
+          <span className="text-xs font-medium">Favourite</span>
+        </Link>
+
+        <Link to="/login" className="flex flex-col items-center gap-1 text-gray-500">
+          <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+          </svg>
+          <span className="text-xs font-medium">Account</span>
+        </Link>
+      </div>
+    </nav>
   );
 }

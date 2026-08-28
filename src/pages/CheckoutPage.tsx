@@ -33,7 +33,7 @@ export function CheckoutPage() {
     return (
       <div className="min-h-screen bg-gray-50">
         <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-16">
               <Link to="/homepage" className="text-2xl font-bold text-green-600">
                 FreshCart
@@ -42,7 +42,7 @@ export function CheckoutPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="max-w-3xl mx-auto text-center">
             <svg
               className="mx-auto h-16 w-16 text-gray-300"
@@ -104,7 +104,7 @@ export function CheckoutPage() {
     return (
       <div className="min-h-screen bg-gray-50">
         <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-16">
               <Link to="/homepage" className="text-2xl font-bold text-green-600">
                 FreshCart
@@ -113,7 +113,7 @@ export function CheckoutPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="max-w-lg mx-auto text-center">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10">
               <div className="mx-auto w-20 h-20 bg-green-100 rounded-full flex items-center justify-center mb-6">
@@ -161,7 +161,7 @@ export function CheckoutPage() {
     return (
       <div className="min-h-screen bg-gray-50">
         <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-16">
               <Link to="/homepage" className="text-2xl font-bold text-green-600">
                 FreshCart
@@ -170,7 +170,7 @@ export function CheckoutPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="max-w-lg mx-auto text-center">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10">
               <div className="mx-auto w-20 h-20 bg-red-100 rounded-full flex items-center justify-center mb-6">
@@ -222,7 +222,7 @@ export function CheckoutPage() {
     return (
       <div className="min-h-screen bg-gray-50">
         <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-16">
               <Link to="/homepage" className="text-2xl font-bold text-green-600">
                 FreshCart
@@ -231,7 +231,7 @@ export function CheckoutPage() {
           </div>
         </header>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <div className="max-w-lg mx-auto text-center">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-10">
               <svg
@@ -269,8 +269,8 @@ export function CheckoutPage() {
   // Checkout form
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="bg-white shadow-sm sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link to="/homepage" className="text-2xl font-bold text-green-600">
               FreshCart
@@ -285,12 +285,12 @@ export function CheckoutPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <h1 className="text-3xl font-bold text-gray-900 mb-8">Checkout</h1>
 
-        <div className="grid lg:grid-cols-3 gap-8">
+        <div className="grid md:grid-cols-3 gap-8">
           {/* Shipping Form */}
-          <div className="lg:col-span-2">
+          <div className="md:col-span-2">
             <form
               id="checkout-form"
               onSubmit={handleSubmit}
@@ -359,7 +359,7 @@ export function CheckoutPage() {
           </div>
 
           {/* Order Summary */}
-          <div className="lg:col-span-1">
+          <div className="md:col-span-1">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
               <h2 className="text-xl font-bold text-gray-900 mb-6">
                 Order Summary

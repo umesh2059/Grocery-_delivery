@@ -38,16 +38,16 @@ export function ProductDetailPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="bg-white shadow-sm sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link to="/homepage" className="text-2xl font-bold text-green-600">FreshCart</Link>
-            <Link to="/cart" className="text-gray-600 hover:text-green-600">Cart</Link>
+            <Link to="/cart" className="text-gray-600 hover:text-green-600 font-medium">Cart</Link>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <nav className="mb-8" aria-label="Breadcrumb">
           <ol className="flex items-center gap-2 text-sm text-gray-500">
             <li><Link to="/homepage" className="hover:text-green-600">Home</Link></li>
@@ -58,7 +58,7 @@ export function ProductDetailPage() {
           </ol>
         </nav>
 
-        <div className="grid lg:grid-cols-2 gap-12">
+        <div className="grid md:grid-cols-2 gap-8 lg:gap-12">
           <div>
             <div className="aspect-square bg-gray-100 rounded-2xl overflow-hidden">
               <img
@@ -128,7 +128,7 @@ export function ProductDetailPage() {
 
         <section className="mt-16">
           <h2 className="text-2xl font-bold text-gray-900 mb-6">You May Also Like</h2>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {relatedProducts.map((p) => (
               <ProductCardMini key={p.id} product={p} />
             ))}

@@ -19,16 +19,16 @@ export function CartPage() {
   if (items.length === 0) {
     return (
       <div className="min-h-screen bg-gray-50">
-        <header className="bg-white shadow-sm">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-            <div className="flex items-center justify-between h-16">
-              <Link to="/homepage" className="text-2xl font-bold text-green-600">FreshCart</Link>
-              <Link to="/homepage" className="text-gray-600 hover:text-green-600">Continue Shopping</Link>
-            </div>
+        <header className="bg-white shadow-sm sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between h-16">
+            <Link to="/homepage" className="text-2xl font-bold text-green-600">FreshCart</Link>
+            <Link to="/homepage" className="text-gray-600 hover:text-green-600 font-medium">Continue Shopping</Link>
           </div>
-        </header>
+        </div>
+      </header>
 
-        <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+        <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
           <h1 className="text-3xl font-bold text-gray-900 mb-8">Your Cart</h1>
           
           <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-12 text-center">
@@ -51,16 +51,16 @@ export function CartPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-white shadow-sm">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+      <header className="bg-white shadow-sm sticky top-0 z-40">
+        <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between h-16">
             <Link to="/homepage" className="text-2xl font-bold text-green-600">FreshCart</Link>
-            <Link to="/homepage" className="text-gray-600 hover:text-green-600">Continue Shopping</Link>
+            <Link to="/homepage" className="text-gray-600 hover:text-green-600 font-medium">Continue Shopping</Link>
           </div>
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
+      <main className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
         <h1 className="text-3xl font-bold text-gray-900 mb-8">Your Cart</h1>
 
         {validationIssues.length > 0 && (
@@ -90,8 +90,8 @@ export function CartPage() {
           </div>
         )}
 
-        <div className="grid lg:grid-cols-3 gap-8">
-          <div className="lg:col-span-2">
+        <div className="grid md:grid-cols-3 gap-8">
+          <div className="md:col-span-2">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden">
               {cartItems.map(({ item, product }) => (
                 <CartItemCard
@@ -114,7 +114,7 @@ export function CartPage() {
             </div>
           </div>
 
-          <div className="lg:col-span-1">
+          <div className="md:col-span-1">
             <div className="bg-white rounded-2xl shadow-sm border border-gray-100 p-6 sticky top-24">
               <h2 className="text-xl font-bold text-gray-900 mb-6">Order Summary</h2>
               
